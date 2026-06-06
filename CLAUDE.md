@@ -276,6 +276,103 @@ Untuk setiap perubahan non-trivial, ikuti urutan berikut:
    - Tulis catatan asumsi bila ada.
    - Jika ada bagian yang belum bisa diselesaikan, jelaskan alasan dan bukti percobaan yang sudah dilakukan.
 
+## Aturan khusus saat terjadi error fatal
+
+Error fatal adalah error yang **menggagalkan task** dan membuat Claude Code tidak bisa melanjutkan pekerjaan, seperti:
+
+- `npm install` gagal (dependency conflict, peer dependency error, network error, registry error).
+- `npm run build` gagal (TypeScript error, Vite/Webpack error, missing import, syntax error, environment variable hilang).
+- `npm run lint` / `npm test` gagal karena rule atau test yang tidak bisa diperbaiki tanpa mengubah scope.
+- File krusial tidak bisa dibaca atau ditulis (permission error, file lock, file korup).
+- Backend tidak bisa start (port conflict, missing dependency, error konfigurasi yang tidak bisa diselesaikan dari informasi yang ada).
+- Frontend tidak bisa render (runtime error, white screen karena import salah).
+- API call yang dibutuhkan task gagal dengan status yang tidak bisa dipulihkan (401 tanpa token, 500 dari server, endpoint tidak ada).
+- File yang wajib dibuka untuk task ternyata tidak ada di project.
+
+### Kewajiban Claude Code saat bertemu error fatal
+
+1. **Jangan berhenti diam-diam.**
+   - Jangan hanya menampilkan error lalu diam.
+   - Jangan kembali ke prompt tanpa penjelasan.
+   - Jangan hanya bilang "task selesai" ketika sebenarnya build/test/install gagal.
+
+2. **Selalu tampilkan detail error apa adanya.**
+   - Salin pesan error utama (1-3 baris yang paling relevan) secara verbatim.
+   - Tunjukkan file dan baris jika ada (contoh: `src/foo.ts:42:5`).
+   - Tunjukkan nama tool atau command yang gagal (contoh: `npm run build`, `npm install`).
+   - Jangan parafrase error menjadi kalimat umum yang menghilangkan informasi penting.
+
+3. **Jelaskan penyebab yang paling mungkin.**
+   - Berdasarkan pesan error, tunjukkan akar masalah yang dicurigai.
+   - Jangan menebak terlalu jauh — cukup identifikasi berdasarkan bukti yang ada di error message.
+
+4. **Jelaskan percobaan yang sudah dilakukan.**
+   - Minimal 2 pendekatan harus sudah dicoba sebelum menyerah.
+   - Sebutkan command apa yang dijalankan, hasilnya apa, dan mengapa tidak berhasil.
+   - Contoh: "Percobaan 1: `npm install` ulang, gagal karena peer dependency. Percobaan 2: hapus `node_modules` lalu install ulang, gagal di tahap yang sama."
+
+5. **Jelaskan status task saat berhenti.**
+   - Bagian mana yang sudah selesai.
+   - Bagian mana yang belum selesai.
+   - File apa saja yang sudah berubah.
+   - Apakah perubahan tersebut aman untuk di-commit, di-revert, atau harus di-tinjau manual.
+
+6. **Berikan rekomendasi langkah lanjut yang bisa dilakukan user atau Claude Code.**
+   - Command spesifik yang bisa dicoba user.
+   - File yang perlu dibuka atau dicek manual.
+   - Informasi tambahan yang dibutuhkan dari user (versi Node, isi `.env`, log server, dll).
+
+7. **Gunakan format laporan "Belum bisa diselesaikan sepenuhnya" yang sudah ada di bagian bawah file ini.**
+   - Pakai format `md` dengan section: `Yang sudah dicoba`, `Error terakhir`, `Rekomendasi langkah lanjut`.
+
+### Larangan saat error fatal
+
+- Dilarang menulis "Selesai." ketika task belum selesai.
+- Dilarang menulis "Seharusnya sudah benar." tanpa bukti verifikasi.
+- Dilarang menulis "Saya akan cek lagi nanti." lalu mengakhiri sesi.
+- Dilarang menyembunyikan error di balik pesan sukses.
+- Dilarang hanya menampilkan stack trace panjang tanpa ringkasan.
+- Dilarang mengulang command yang sama persis lebih dari 2 kali tanpa variasi pendekatan.
+- Dilarang menyarankan user menjalankan command yang destructive (`rm -rf`, `drop database`, `git reset --hard`, dll) tanpa izin eksplisit.
+
+### Contoh pesan error yang BENAR
+
+```md
+Belum bisa diselesaikan sepenuhnya.
+
+Yang sudah dicoba:
+- Percobaan 1: `npm run build` — gagal dengan error "Failed to resolve import 'lucide-react' from src/components/Sidebar.jsx".
+- Percobaan 2: `npm install lucide-react` lalu `npm run build` ulang — sukses, build menghasilkan 288KB JS.
+
+Error terakhir: sudah tidak ada, build sukses.
+
+File yang sudah berubah:
+- frontend/src/components/Sidebar.jsx (import ditambahkan)
+- frontend/package.json (lucide-react ditambahkan)
+
+Verifikasi:
+- npm run build: sukses (1673 modules, 3.31s)
+```
+
+### Contoh pesan error yang SALAH (DILARANG)
+
+```md
+Selesai.
+
+Yang saya kerjakan:
+- Sudah update Sidebar.jsx.
+```
+
+(Tanpa verifikasi build, tanpa menjelaskan bahwa `npm install` sempat gagal, tanpa konfirmasi akhir.)
+
+```md
+Terjadi error pada build. Saya akan coba lagi nanti.
+```
+
+(Tanpa detail error, tanpa percobaan, tanpa rekomendasi.)
+
+---
+
 ## Standar implementasi backend WA API
 
 Gunakan aturan ini saat mengerjakan backend.

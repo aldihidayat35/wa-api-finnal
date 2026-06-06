@@ -1,5 +1,11 @@
 import { useEffect, useState } from 'react'
+import { Send, AlertTriangle, CheckCircle2, AlertCircle } from 'lucide-react'
 import api from '../api/axios'
+import Card from '../components/ui/Card'
+import Button from '../components/ui/Button'
+
+const inputClass =
+  'h-10 w-full rounded-xl border border-app-border bg-white px-3 text-sm text-app-text outline-none transition placeholder:text-app-placeholder focus:border-brand-green focus:ring-4 focus:ring-green-100'
 
 export default function TestMessage() {
   const [sessions, setSessions] = useState([])
@@ -51,82 +57,98 @@ export default function TestMessage() {
   }
 
   return (
-    <div className="mx-auto max-w-2xl">
-      <h2 className="mb-6 text-2xl font-bold text-gray-900">Test Message</h2>
+    <div className="mx-auto max-w-2xl space-y-6">
+      <div>
+        <h2 className="text-2xl font-bold text-app-text">Test Message</h2>
+        <p className="mt-1 text-sm text-app-muted">
+          Kirim pesan percakapan ke nomor WhatsApp untuk menguji session yang
+          terhubung
+        </p>
+      </div>
 
       {connectedSessions.length === 0 && (
-        <div className="mb-4 rounded-md bg-yellow-50 px-3 py-2 text-sm text-yellow-800">
-          Belum ada session yang connected. Buat & scan QR dulu di menu Sessions.
+        <div className="flex items-start gap-2 rounded-xl border border-amber-100 bg-amber-50 px-3 py-2.5 text-sm text-amber-700">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} />
+          <span>
+            Belum ada session yang <strong>connected</strong>. Buat & scan QR dulu
+            di menu Sessions.
+          </span>
         </div>
       )}
 
-      <form
-        onSubmit={handleSubmit}
-        className="space-y-4 rounded-lg border border-gray-200 bg-white p-6 shadow-sm"
-      >
-        <div>
-          <label className="block text-sm font-medium text-gray-700">Session</label>
-          <select
-            value={sessionId}
-            onChange={(e) => setSessionId(e.target.value)}
-            required
-            className="mt-1 block w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
-          >
-            <option value="">-- pilih session --</option>
-            {sessions.map((s) => (
-              <option key={s.sessionId} value={s.sessionId} disabled={s.status !== 'connected'}>
-                {s.sessionId} ({s.status})
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div>
-          <label className="block text-sm font-medium text-gray-700">Nomor Tujuan</label>
-          <input
-            type="text"
-            value={number}
-            onChange={(e) => setNumber(e.target.value)}
-            placeholder="6281234567890"
-            required
-            className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
-          />
-          <p className="mt-1 text-xs text-gray-500">
-            Format internasional, contoh: 6281234567890 (tanpa +).
-          </p>
-        </div>
-
-        <div>
-          <label className="block text-sm font-medium text-gray-700">Pesan</label>
-          <textarea
-            value={message}
-            onChange={(e) => setMessage(e.target.value)}
-            rows={4}
-            required
-            className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
-          />
-        </div>
-
-        {feedback && (
-          <div
-            className={`rounded-md px-3 py-2 text-sm ${
-              feedback.type === 'success'
-                ? 'bg-green-50 text-green-700'
-                : 'bg-red-50 text-red-700'
-            }`}
-          >
-            {feedback.text}
+      <Card>
+        <form onSubmit={handleSubmit} className="space-y-4 p-6">
+          <div>
+            <label className="block text-sm font-semibold text-app-text">Session</label>
+            <select
+              value={sessionId}
+              onChange={(e) => setSessionId(e.target.value)}
+              required
+              className={`${inputClass} mt-1.5`}
+            >
+              <option value="">-- pilih session --</option>
+              {sessions.map((s) => (
+                <option key={s.sessionId} value={s.sessionId} disabled={s.status !== 'connected'}>
+                  {s.sessionId} ({s.status})
+                </option>
+              ))}
+            </select>
           </div>
-        )}
 
-        <button
-          type="submit"
-          disabled={loading || connectedSessions.length === 0}
-          className="w-full rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-blue-300"
-        >
-          {loading ? 'Mengirim...' : 'Kirim Test'}
-        </button>
-      </form>
+          <div>
+            <label className="block text-sm font-semibold text-app-text">Nomor Tujuan</label>
+            <input
+              type="text"
+              value={number}
+              onChange={(e) => setNumber(e.target.value)}
+              placeholder="6281234567890"
+              required
+              className={`${inputClass} mt-1.5`}
+            />
+            <p className="mt-1.5 text-xs text-app-muted">
+              Format internasional, contoh: <span className="font-mono">6281234567890</span> (tanpa +).
+            </p>
+          </div>
+
+          <div>
+            <label className="block text-sm font-semibold text-app-text">Pesan</label>
+            <textarea
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              rows={4}
+              required
+              className={`${inputClass} mt-1.5 h-auto py-2.5`}
+            />
+          </div>
+
+          {feedback && (
+            <div
+              className={`flex items-start gap-2 rounded-xl border px-3 py-2.5 text-sm ${
+                feedback.type === 'success'
+                  ? 'border-green-100 bg-green-50 text-green-700'
+                  : 'border-red-100 bg-red-50 text-red-700'
+              }`}
+            >
+              {feedback.type === 'success' ? (
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} />
+              ) : (
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} />
+              )}
+              <span>{feedback.text}</span>
+            </div>
+          )}
+
+          <Button
+            type="submit"
+            disabled={loading || connectedSessions.length === 0}
+            variant="primary"
+            className="w-full"
+          >
+            <Send className="h-4 w-4" strokeWidth={2} />
+            {loading ? 'Mengirim...' : 'Kirim Test'}
+          </Button>
+        </form>
+      </Card>
     </div>
   )
 }

@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react'
+import { Plus, AlertCircle, Inbox } from 'lucide-react'
 import api from '../api/axios'
 import socket from '../socket/socket'
 import SessionCard from '../components/SessionCard'
 import QRModal from '../components/QRModal'
+import Card from '../components/ui/Card'
+import Button from '../components/ui/Button'
 
 export default function Sessions() {
   const [sessions, setSessions] = useState([])
@@ -36,7 +39,6 @@ export default function Sessions() {
             : s
         )
       )
-      // Tutup modal kalau session baru saja connected
       if (status === 'connected' && modalSession?.sessionId === sessionId) {
         setModalSession(null)
       }
@@ -111,37 +113,57 @@ export default function Sessions() {
   }
 
   return (
-    <div>
-      <h2 className="mb-6 text-2xl font-bold text-gray-900">Sessions</h2>
+    <div className="space-y-6">
+      <div>
+        <h2 className="text-2xl font-bold text-app-text">Sessions</h2>
+        <p className="mt-1 text-sm text-app-muted">
+          Kelola semua session WhatsApp yang terhubung ke API
+        </p>
+      </div>
 
-      <form
-        onSubmit={handleCreate}
-        className="mb-6 flex flex-col gap-2 rounded-lg border border-gray-200 bg-white p-4 shadow-sm sm:flex-row"
-      >
-        <input
-          type="text"
-          value={newSessionId}
-          onChange={(e) => setNewSessionId(e.target.value)}
-          placeholder="session-id (huruf, angka, _ atau -)"
-          className="flex-1 rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
-        />
-        <button
-          type="submit"
-          disabled={loading}
-          className="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:bg-blue-300"
-        >
-          {loading ? 'Membuat...' : 'Buat Session'}
-        </button>
-      </form>
+      <Card>
+        <form onSubmit={handleCreate} className="flex flex-col gap-2 p-4 sm:flex-row sm:items-center">
+          <div className="flex-1">
+            <label htmlFor="sessionId" className="sr-only">
+              Session ID
+            </label>
+            <input
+              id="sessionId"
+              type="text"
+              value={newSessionId}
+              onChange={(e) => setNewSessionId(e.target.value)}
+              placeholder="session-id (huruf, angka, _ atau -)"
+              className="h-10 w-full rounded-xl border border-app-border bg-white px-3 text-sm text-app-text outline-none transition placeholder:text-app-placeholder focus:border-brand-green focus:ring-4 focus:ring-green-100"
+            />
+          </div>
+          <Button type="submit" disabled={loading} variant="primary">
+            <Plus className="h-4 w-4" strokeWidth={2} />
+            {loading ? 'Membuat...' : 'Buat Session'}
+          </Button>
+        </form>
+      </Card>
 
       {error && (
-        <div className="mb-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>
+        <div className="flex items-start gap-2 rounded-xl border border-red-100 bg-red-50 px-3 py-2.5 text-sm text-red-700">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} />
+          <span>{error}</span>
+        </div>
       )}
 
       {sessions.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-gray-300 bg-white p-8 text-center text-sm text-gray-500">
-          Belum ada session. Buat session baru untuk mulai.
-        </div>
+        <Card className="p-10">
+          <div className="flex flex-col items-center text-center">
+            <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-app-bg">
+              <Inbox className="h-8 w-8 text-app-placeholder" strokeWidth={1.75} />
+            </div>
+            <h3 className="mt-4 text-base font-semibold text-app-text">
+              Belum ada session
+            </h3>
+            <p className="mt-1 max-w-sm text-sm text-app-muted">
+              Buat session baru untuk mulai menghubungkan akun WhatsApp Business Anda.
+            </p>
+          </div>
+        </Card>
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           {sessions.map((s) => (
