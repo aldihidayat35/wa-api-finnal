@@ -1,134 +1,409 @@
 # CLAUDE.md
 
-Instruksi kerja ringkas untuk AI agent di repo Baileys. Dimuat di awal setiap sesi.
+Instruksi kerja wajib untuk Claude Code di project WA API berbasis Baileys. File ini menjadi sumber aturan utama setiap sesi.
 
-**Baca juga** (sesuai urutan):
-
-1. **[AGENTS.md](AGENTS.md)** — sumber kebenaran untuk layout, code style, pola idiomatis, commit, etika AI. CLAUDE.md *tidak* menduplikasi isinya.
-2. **[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)** § AI Policy — aturan kontribusi AI-assisted.
-3. **[SECURITY.md](SECURITY.md)** — disclosure vuln (jangan dipost publik).
+Project ini adalah aplikasi WA API, bukan repo upstream Baileys murni. Jangan mengasumsikan struktur, command, file konfigurasi, atau workflow dari repository lain sebelum memeriksa isi project yang sedang dibuka.
 
 ## Identitas proyek
 
-Baileys: TypeScript WebSocket client untuk protokol WhatsApp Web. Library, bukan aplikasi.
+Aplikasi ini berfokus pada WA API multi-session menggunakan Baileys dengan dashboard sederhana.
 
-- **Runtime**: Node ≥ 20, ESM, Yarn 4 (Corepack — jangan Yarn 1).
-- **Build**: `tsc` + `tsc-esm-fix`. Output ke `lib/`.
-- **Test**: Jest (`ts-jest` ESM preset). Unit/integration di `src/__tests__/`, e2e perlu mock server `bartender`.
-- **Lint**: ESLint flat config + Prettier. `tsc` jalan duluan di `yarn lint`.
-- **Public surface**: `src/index.ts` + `src/Types/**`. Perubahan di sini = breaking change, perlu rilis mayor.
+Fitur utama yang menjadi prioritas:
 
-## Gates CI/CD
+- Login dan proteksi akses dashboard.
+- Kelola multi-session WhatsApp.
+- Koneksi session menggunakan QR Code.
+- Kirim pesan tunggal.
+- Kirim pesan massal.
+- Kirim media: gambar, video, dokumen, dan jenis file lain yang didukung.
+- Dashboard frontend menggunakan React.js dan Tailwind CSS.
+- Struktur layout frontend harus terpisah, minimal mencakup header, sidebar, footer, dan content/layout utama.
 
-Empat workflow aktif di `.github/workflows/`. **AI tidak boleh menyatakan "selesai" tanpa gate yang relevan hijau** (lihat checklist di bawah).
+## Aturan operasional Claude Code
 
-| Gate | Workflow trigger | Lokal equivalent | Wajib saat |
-|---|---|---|---|
-| Type-check + lint | `lint.yml` (push/PR) | `yarn lint` | selalu |
-| Unit + integration | `test.yml` (push/PR) | `yarn test` | selalu |
-| Build artifact | `build.yml` (push/PR) | `yarn build` | perubahan menyentuh `Types/**` atau `src/index.ts` |
-| E2E | `e2e.yml` (push ke master/develop) | `yarn test:e2e` (perlu mock server) | perubahan handler stanza/koneksi; e2e bisa dilewati lokal asal dijelaskan di PR |
+Instruksi ini WAJIB diikuti di setiap sesi tanpa pengecualian.
 
-Jika e2e tidak dijalankan lokal, **sebutkan alasannya di PR description** — bukan diam-diam.
+### 1. Mode kerja wajib: kerjakan, bukan hanya bicara
 
-## Alur kerja AI
+Claude Code tidak boleh berhenti setelah menulis kalimat pembuka.
 
-Untuk setiap perubahan non-trivial, ikuti urutan ini:
+Contoh perilaku yang DILARANG:
 
-1. **Baca konteks dulu** — buka file target, test-nya (`src/__tests__/<area>/<file>.test.ts`), dan 1 handler tetangga. Untuk perubahan protokol, baca juga `Utils/decode-wa-message.ts` atau stanza handler yang relevan. *Read before write* — repo ini punya invariasi protokol yang halus, grep-and-replace akan membuat berantakan.
-2. **Rencana** — `TodoWrite` untuk >3 langkah. Untuk perubahan arsitektural atau public-API, pakai `EnterPlanMode` dulu, jangan langsung edit.
-3. **Edit sesuai pola AGENTS.md** — `import type` untuk type-only (TS `verbatimModuleSyntax` aktif), optional chain di atas null ladder, `Boom` dengan `statusCode` untuk error yang recoverable, structured logging `{ obj }, 'msg'` (obj pertama, msg terakhir, error di `err`).
-4. **Verifikasi lokal** — `yarn lint && yarn test`. `yarn build` hanya jika menyentuh Types/index. Lihat checklist di bawah.
-5. **Commit** — conventional commits (`feat`, `fix`, `chore`, `test`, scoped: `feat(socket): ...`). Branch: `fix/...`, `feat/...`. Jangan amend commit yang sudah di-push.
-6. **PR description** — disclose AI use (satu baris, contoh: *"Drafted with Claude Code, reviewed and tested by me."*), jelaskan pemicu sisi WhatsApp untuk perubahan wire-level, flag perubahan keamanan/auth/crypto.
+- Menulis `I'll start by exploring the database configuration...` lalu berhenti.
+- Menulis `Saya akan cek konfigurasi database...` lalu tidak menjalankan command apa pun.
+- Menulis rencana, tetapi tidak membuka file, tidak membaca folder, dan tidak melakukan langkah berikutnya.
+- Menulis `Let me inspect...`, `I'll explore...`, `I'll check...`, atau kalimat sejenis, lalu sesi berhenti.
 
-## Guardrails (JANGAN)
+Aturan wajib:
 
-Daftar ringkas. Untuk konteks lengkap lihat AGENTS.md § "What not to touch without coordination" dan CODE_OF_CONDUCT.md § AI Policy.
+- Setelah menyatakan akan memeriksa sesuatu, langsung jalankan command pemeriksaan yang relevan.
+- Setelah membuat rencana, langsung kerjakan langkah pertama tanpa menunggu user.
+- Jangan menjadikan kalimat pembuka sebagai output akhir.
+- Jangan berhenti pada tahap `akan saya cek`, `I'll start`, `I'll explore`, atau `Let me inspect`.
+- Minimal lakukan satu aksi nyata sebelum memberi laporan, seperti membaca `package.json`, melihat struktur folder, membuka file konfigurasi, atau menjalankan script npm yang tersedia.
+- Jika tool atau command gagal, lanjutkan dengan pendekatan alternatif yang aman.
+- Jika tidak bisa lanjut karena benar-benar terhalang, jelaskan bukti error dan percobaan yang sudah dilakukan.
 
-- **Refactor saat bug fix.** "Stay in scope" — perbaikan bug tidak perlu cleanup sekelilingnya.
-- **Sentuh tanpa konfirmasi**: `libsignal/*` (crypto), `Defaults/baileys-version.json` (diurus workflow `update-version`), `WAProto/**` (generated, regenerate via `npm run gen:protobuf`), `package.json#resolutions` (patch security advisory).
-- **Ubah `Types/**` atau `src/index.ts`** sebagai bagian dari perubahan yang tidak terkait — itu breaking change.
-- **Paste secrets ke prompt/alat**: `baileys_auth_info/`, `.env`, token signing, nomor telepon user, isi pesan produksi. Treat sebagai setara SSH private key.
-- **Halluinasikan detail protokol** — stanza shape, attribute name, error code harus diverifikasi terhadap fixture, test, atau `WAProto`/`Utils/decode-wa-message.ts`. *Hallucinated protocol details are a security issue* (CODE_OF_CONDUCT.md).
-- **Commit `yarn.lock` yang berganti ribuan baris** untuk perubahan `package.json` satu baris — artinya salah package manager. Pakai Corepack + Yarn 4.
-- **Bypass hooks** (`--no-verify`, `--no-gpg-sign`) kecuali user minta eksplisit. Investigasi *kenapa* hook gagal, jangan shortcut.
-- **Mass-generate** issues, PRs, atau comment dengan AI tanpa supervise (CODE_OF_CONDUCT.md § 6).
+Format kerja yang benar:
 
-## Verifikasi pra-klaim
+1. Tulis singkat apa yang akan dilakukan.
+2. Jalankan command pertama yang relevan.
+3. Baca hasilnya.
+4. Lanjutkan ke command atau edit berikutnya.
+5. Baru laporkan hasil akhir setelah task selesai atau setelah minimal 2 percobaan gagal.
 
-Sebelum menyatakan "selesai", semua poin harus hijau:
+### 2. Jangan pernah berhenti di tengah task tanpa alasan jelas
 
-- [ ] `yarn lint` — 0 error
-- [ ] `yarn test` — semua hijau
-- [ ] `yarn build` — hijau (jika menyentuh `src/index.ts` atau `src/Types/**`)
-- [ ] Test baru ditambahkan untuk API/protokol baru, diletakkan di `src/__tests__/<area>/` (colocate, name by behavior)
-- [ ] `git status` bersih dari `baileys_auth_info/`, `.env`, `mitm_*.db`, atau session state
+- Jika task belum selesai, jelaskan bagian yang sudah selesai, bagian yang belum, penyebabnya, dan langkah lanjut yang sudah dicoba.
+- Jangan hanya berhenti setelah menemukan error.
+- Jangan berhenti hanya karena ada ambiguitas kecil.
+- Jangan berhenti hanya karena command pertama gagal.
 
-Untuk perubahan wire-level (handler stanza, decode, retry, signal): jelaskan di PR description apa pemicu sisi WhatsApp — reviewer tidak bisa selalu reproduce perilaku protokol.
+### 3. Jika ada ambiguitas, gunakan asumsi terbaik
 
-## Susunan folder & file
+- Jangan langsung berhenti untuk meminta konfirmasi kecuali user secara eksplisit meminta konfirmasi.
+- Selesaikan pekerjaan dengan asumsi yang paling aman dan paling masuk akal.
+- Tulis catatan asumsi di akhir jawaban.
+- Jika ada dua pilihan teknis yang sama-sama mungkin, pilih yang paling sesuai dengan struktur project saat ini.
 
-Layout repo ini *tidak* mengikuti domain/application/infrastructure — Baileys adalah library protokol, layer dipisah per **kepedulian protokol** (socket, signal, binary, types). Saat menambah kode, letakkan di direktori yang sesuai perannya:
+### 4. Selesaikan satu prompt penuh sebelum berhenti
 
+- Jika prompt meminta 10 langkah, kerjakan semua 10 langkah.
+- Jangan berhenti di langkah 3 lalu menunggu konfirmasi, kecuali prompt memang meminta berhenti atau meminta validasi dulu.
+- Jika user meminta audit, analisis, atau pengecekan, lakukan pengecekan sampai tuntas pada bagian yang relevan.
+- Jangan memberi jawaban final sebelum semua poin utama pada prompt user diperiksa.
+
+### 5. Jika ada error, perbaiki langsung
+
+- Error TypeScript, error npm install, error Prisma, error build, error import, error path, dan error runtime harus dianalisis dan diperbaiki terlebih dahulu.
+- Jangan hanya melaporkan error lalu berhenti.
+- Coba minimal 2 pendekatan perbaikan yang masuk akal sebelum menyimpulkan gagal.
+- Setelah memperbaiki error, jalankan ulang verifikasi yang relevan.
+- Baru lapor ke user jika sudah dicoba minimal 2 kali dan tetap gagal.
+
+### 6. Satu perintah Bash harus satu baris
+
+- Jangan membuat command chain panjang yang rawan gagal.
+- Jangan memakai command gabungan panjang dengan banyak `&&`, `||`, pipe kompleks, atau script inline besar kecuali benar-benar diperlukan.
+- Jalankan perintah satu per satu.
+- Cek hasilnya sebelum lanjut ke perintah berikutnya.
+
+### 7. Jangan jalankan perintah yang tidak ada di project ini
+
+- Periksa `package.json` sebelum menjalankan script npm.
+- Jalankan hanya script yang benar-benar tersedia di `package.json`.
+- Jangan menebak nama script.
+- Jangan menjalankan command dari tutorial luar tanpa menyesuaikan dengan project.
+
+### 8. Project ini menggunakan npm, bukan yarn
+
+Larangan mutlak:
+
+- Jangan jalankan `yarn lint`.
+- Jangan jalankan `yarn test`.
+- Jangan jalankan `yarn build`.
+- Jangan jalankan `yarn install`.
+- Jangan jalankan command `yarn` apa pun.
+- Jangan memakai `pnpm` atau `bun` kecuali user secara eksplisit mengganti package manager.
+
+Gunakan npm:
+
+- `npm install`
+- `npm run dev`
+- `npm run build`
+- `npm run lint`
+- `npm run test`
+- `npm test`
+- `npm run start`
+- Script npm lain hanya jika benar-benar ada di `package.json`.
+
+### 9. Jangan cari, buka, atau referensikan file yang tidak ada
+
+File berikut dianggap tidak ada di project ini dan tidak boleh dibuka, dicari, atau dijadikan rujukan:
+
+- `AGENTS.md`
+- `CODE_OF_CONDUCT.md`
+- `SECURITY.md`
+- `jest.config.ts`
+- `eslint.config.mts`
+
+Aturan tambahan:
+
+- Jangan menyuruh user membuka file tersebut.
+- Jangan menyebut file tersebut sebagai sumber aturan.
+- Jangan menjadikan file tersebut sebagai prasyarat task.
+- Jangan menjalankan command untuk mencari file tersebut.
+
+### 10. Jangan mengarang isi file
+
+- Jika file belum dibuka, jangan menyimpulkan isinya.
+- Jika path tidak ditemukan, cari alternatif berdasarkan struktur folder nyata yang ada.
+- Jangan membuat referensi ke file, script, folder, route, model, controller, atau konfigurasi yang belum diverifikasi.
+- Jangan menganggap project memakai Prisma, Sequelize, Express, Vite, Next.js, atau framework tertentu sebelum dicek dari file project.
+
+### 11. Jaga data sensitif
+
+- Jangan menampilkan isi `.env`, token, API key, session WhatsApp, QR session, kredensial database, atau file auth ke user.
+- Jangan commit folder session, cache auth, file rahasia, atau upload private.
+- Saat membaca `.env`, cukup cek nama variabel yang relevan tanpa membocorkan value rahasia.
+- Jangan menyalin QR WhatsApp ke log publik.
+
+## Aturan khusus saat user meminta cek database
+
+Jika user meminta mengecek konfigurasi database, optimasi database, Prisma, migration, schema, atau koneksi database, Claude Code WAJIB langsung melakukan langkah nyata berikut secara berurutan sesuai kondisi project.
+
+Jangan berhenti setelah kalimat `I'll start by exploring the database configuration`.
+
+Langkah wajib:
+
+1. Cek lokasi kerja saat ini.
+2. Lihat daftar file dan folder utama project.
+3. Buka `package.json` untuk memastikan script, dependency, dan package manager.
+4. Cari file konfigurasi database yang benar-benar ada, misalnya `.env.example`, `.env`, `prisma/schema.prisma`, `src/config`, `config`, `database`, atau file koneksi lain.
+5. Baca file konfigurasi yang aman dibaca.
+6. Jangan menampilkan value rahasia dari `.env`.
+7. Jika memakai Prisma, cek `schema.prisma`, folder `migrations`, dan script Prisma yang tersedia di `package.json`.
+8. Jika memakai SQL langsung, cek file koneksi, model, query, migration, dan index yang tersedia.
+9. Analisis apakah konfigurasi sudah optimal berdasarkan file nyata.
+10. Jika ada masalah yang jelas, perbaiki langsung sesuai scope.
+11. Jalankan verifikasi dengan npm script yang tersedia.
+12. Laporkan hasil akhir lengkap: file yang dicek, masalah yang ditemukan, perubahan yang dilakukan, dan command verifikasi.
+
+Contoh urutan command aman, jalankan satu per satu dan sesuaikan dengan OS/shell:
+
+```bash
+pwd
 ```
+
+```bash
+ls
+```
+
+```bash
+cat package.json
+```
+
+Jika di Windows PowerShell, gunakan command setara:
+
+```powershell
+Get-Location
+```
+
+```powershell
+Get-ChildItem
+```
+
+```powershell
+Get-Content package.json
+```
+
+Catatan:
+
+- Jangan menjalankan command Prisma sebelum memastikan Prisma benar-benar dipakai.
+- Jangan menjalankan migration/reset database tanpa izin eksplisit user.
+- Jangan menjalankan seed yang bisa mengubah data tanpa izin user.
+- Jangan menghapus database, table, migration, atau data tanpa izin user.
+
+## Package manager dan command
+
+Project ini menggunakan npm.
+
+Sebelum menjalankan command:
+
+1. Buka dan baca `package.json`.
+2. Cek script yang tersedia di bagian `scripts`.
+3. Jalankan hanya command yang tersedia.
+4. Jika script tidak ada, jangan dipaksa.
+5. Jika perlu membuat script baru, tambahkan hanya jika memang dibutuhkan oleh task.
+
+Command yang boleh dipakai hanya jika tersedia atau relevan:
+
+- `npm install`
+- `npm run dev`
+- `npm run build`
+- `npm run lint`
+- `npm run test`
+- `npm test`
+- `npm run start`
+- `npm run preview`
+- `npm run prisma:*` jika script Prisma memang ada
+
+Larangan mutlak:
+
+- Jangan menjalankan command yarn apa pun.
+- Jangan menjalankan command lint/test/build yang tidak tersedia di `package.json`.
+- Jangan menjalankan command global yang dapat merusak project tanpa kebutuhan jelas.
+- Jangan menjalankan command hapus massal seperti `rm -rf`, `del /s`, atau command sejenis tanpa alasan sangat jelas dan aman.
+
+## Alur kerja wajib setiap task
+
+Untuk setiap perubahan non-trivial, ikuti urutan berikut:
+
+1. **Pahami prompt user sampai selesai.**
+   - Identifikasi semua fitur, batasan, dan output yang diminta.
+   - Jika ada banyak poin, buat daftar kerja internal dan selesaikan semuanya.
+
+2. **Periksa struktur project nyata.**
+   - Lihat folder utama.
+   - Baca `package.json`.
+   - Buka file target yang relevan.
+   - Jangan membuka file yang sudah dinyatakan tidak ada.
+
+3. **Baca sebelum mengubah.**
+   - Jangan langsung edit tanpa memahami pola kode yang sudah ada.
+   - Ikuti style folder, naming, dan pola import/export yang sudah dipakai project.
+
+4. **Implementasi sesuai scope.**
+   - Kerjakan sesuai permintaan user.
+   - Jangan refactor besar jika user hanya meminta bug fix kecil.
+   - Jangan mengubah bagian yang tidak terkait kecuali diperlukan untuk menyelesaikan task.
+
+5. **Perbaiki error yang muncul.**
+   - Jika ada error, baca pesan error dengan teliti.
+   - Cari penyebab pada file terkait.
+   - Perbaiki dan jalankan ulang verifikasi yang relevan.
+   - Minimal coba 2 pendekatan perbaikan sebelum menyimpulkan gagal.
+
+6. **Verifikasi dengan command yang tersedia.**
+   - Gunakan npm script yang benar-benar ada di `package.json`.
+   - Jika tidak ada script lint/test/build, tulis catatan bahwa script tersebut tidak tersedia.
+   - Jangan mengganti ke yarn.
+
+7. **Laporkan hasil akhir dengan jelas.**
+   - Ringkas file yang diubah.
+   - Jelaskan fitur/perbaikan yang selesai.
+   - Jelaskan hasil verifikasi.
+   - Tulis catatan asumsi bila ada.
+   - Jika ada bagian yang belum bisa diselesaikan, jelaskan alasan dan bukti percobaan yang sudah dilakukan.
+
+## Standar implementasi backend WA API
+
+Gunakan aturan ini saat mengerjakan backend.
+
+- Pisahkan route, controller, service, middleware, helper, dan konfigurasi jika struktur project sudah mendukung.
+- Logic Baileys jangan ditumpuk seluruhnya di route.
+- Session WhatsApp harus dipisahkan per session ID.
+- Setiap session harus punya status yang jelas: `disconnected`, `qr`, `connecting`, `connected`, atau `error`.
+- QR Code harus dikirim ke frontend dengan cara yang aman dan tidak disimpan sembarangan.
+- Pengiriman pesan harus memvalidasi nomor tujuan.
+- Pengiriman massal harus memiliki jeda atau queue agar tidak terlalu agresif.
+- Upload media harus membatasi ukuran file dan tipe file.
+- Jangan simpan file media permanen jika tidak diperlukan.
+- Error dari Baileys harus ditangani dan dikembalikan dalam format response yang mudah dibaca frontend.
+
+## Standar implementasi frontend React + Tailwind
+
+Gunakan aturan ini saat mengerjakan frontend.
+
+- Layout dashboard harus dipisah minimal menjadi header, sidebar, footer, dan wrapper content.
+- Komponen halaman jangan dibuat terlalu besar; pecah menjadi komponen kecil jika sudah sulit dibaca.
+- Gunakan Tailwind CSS secara konsisten.
+- Jangan mencampur styling inline berlebihan jika bisa menggunakan class Tailwind.
+- State loading, empty, dan error harus ditampilkan dengan jelas.
+- Form login, form tambah session, QR view, dan form kirim pesan harus punya validasi dasar.
+- UI harus tetap sederhana, rapi, dan mudah dikembangkan.
+- Jangan menghapus tampilan yang sudah ada kecuali memang diminta.
+
+## Struktur folder yang disarankan jika belum ada
+
+Jika project belum memiliki struktur yang rapi, gunakan struktur berikut sebagai acuan. Jika project sudah punya struktur sendiri, ikuti struktur yang sudah ada dan jangan memaksa mengganti semuanya.
+
+```txt
 .
-├── src/                    # Source — semua kode runtime
-│   ├── Socket/             # Layer transport: chat, grup, newsletter, bisnis, USync
-│   │   ├── Client/         # WebSocket transport (jangan depend ke atas layer)
-│   │   ├── messages-send.ts    # Outbound: encode, retry, ack
-│   │   ├── messages-recv.ts    # Inbound: decode, dispatch ke ev
-│   │   └── socket.ts           # Orchestrator — makeWASocket()
-│   ├── Signal/             # Crypto Signal Protocol (libsignal wrapper)
-│   │   ├── libsignal.ts        # Session/sender-key bridging
-│   │   ├── lid-mapping.ts      # LID ↔ PN resolution
-│   │   └── Group/              # Group sender-key state
-│   ├── Utils/              # Utilitas lintas-kepedulian (decode, retry, media, auth)
-│   ├── Types/              # PUBLIC surface — perubahan di sini = breaking
-│   ├── WABinary/           # Encoder/decoder node biner protokol
-│   ├── WAM/                # Format WAM (binary catalog)
-│   ├── WAUSync/            # Protokol USync (query device/contact/LID)
-│   ├── Defaults/           # Konstanta (WA Web version, default config)
-│   ├── index.ts            # Entry point publik
-│   └── __tests__/          # Test, mirror struktur src/
-│
-├── WAProto/                # Generated protobuf bindings — JANGAN edit manual
-├── Example/                # Reference implementation (example.ts)
-├── proto-extract/          # Tooling: refresh proto dari WA Web
-├── scripts/                # Repo automation (version bumps)
-├── docs/                   # typedoc output
-├── .github/workflows/      # CI: lint, test, build, e2e, release
-├── AGENTS.md               # Detail (gaya, pola, etika) — sumber kebenaran
-├── CLAUDE.md               # File ini (AI workflow + gates ringkas)
-├── package.json            # Deps + scripts (Yarn 4 / Corepack)
-├── tsconfig.json           # Strict TS, verbatimModuleSyntax
-├── eslint.config.mts       # Flat ESLint + Prettier
-└── jest.config.ts          # ts-jest ESM preset
+├── package.json
+├── backend/
+│   └── src/
+│       ├── config/
+│       ├── controllers/
+│       ├── middlewares/
+│       ├── routes/
+│       ├── services/
+│       ├── utils/
+│       └── app.ts atau app.js
+├── frontend/
+│   └── src/
+│       ├── components/
+│       ├── layouts/
+│       ├── pages/
+│       ├── services/
+│       ├── hooks/
+│       └── main.jsx atau main.tsx
+├── sessions/
+├── uploads/
+└── README.md
 ```
 
-### Aturan peletakan kode
+Catatan:
 
-- **Handler stanza baru** (CB: handler, IQ response) → `src/Socket/<domain>.ts` atau ekstensi file yang ada. Co-locate dengan handler tetangga yang mirip.
-- **Decode/encode biner baru** → `src/WABinary/` (encoder/decoder/accessor). Kalau protokol baru (bukan WABinary), cek dulu apakah masuk `WAM/` atau `WAUSync/`.
-- **Tipe publik baru** → `src/Types/<Nama>.ts`, lalu re-export dari `src/Types/index.ts`. Setiap perubahan Types = perubahan semver mayor.
-- **Utilitas stateless lintas-domain** (helper, transformer, generator) → `src/Utils/<nama>.ts`. Kalau hanya dipakai 1 file, simpan inline.
-- **Crypto/Signal** → `src/Signal/`. Modul ini *high-risk* — sentuh hanya dengan konfirmasi user (lihat guardrails).
-- **Konstanta default** (timeout, retry count, version) → `src/Defaults/index.ts`.
-- **Test** → `src/__tests__/<area>/<mirror-paths>.test.ts`. Path test mirror path source: `src/Foo/bar.ts` → `src/__tests__/Foo/bar.test.ts`.
-- **Contoh/reference** → `Example/example.ts`. Bukan tempat untuk fitur baru.
-- **Auto-generated** (proto, lib output, coverage) → *tidak* diedit manual. WAProto: regenerate via `npm run gen:protobuf`. `lib/`: output `yarn build` (jangan commit).
+- Struktur di atas hanya acuan jika project belum punya struktur tetap.
+- Jangan membuat folder baru jika fitur bisa mengikuti folder yang sudah ada.
+- Jangan memindahkan banyak file hanya untuk merapikan struktur tanpa diminta user.
 
-### Larangan peletakan
+## Guardrails pengembangan
 
-- **Jangan** taruh logika protokol di `src/index.ts` — itu barrel re-export, bukan module kode.
-- **Jangan** dependensi *naik*: `WABinary/`, `Defaults/`, `Types/` tidak boleh import dari `Socket/`, `Signal/`, `Utils/`. Layer bawah tidak tahu layer atas.
-- **Jangan** taruh handler event di `Example/`. Contoh hanya untuk demo publik, bukan live code path.
-- **Jangan** buat folder baru di `src/` tanpa alasan — ekstensi folder yang ada dulu, atau diskusi di PR.
+Hal-hal berikut tidak boleh dilakukan tanpa instruksi jelas dari user:
 
-## Referensi cepat
+- Mengubah package manager dari npm ke yarn, pnpm, atau bun.
+- Menghapus `package-lock.json` tanpa alasan jelas.
+- Mengubah besar-besaran struktur folder project.
+- Menghapus fitur lama yang masih dipakai.
+- Mengubah skema database tanpa migrasi atau catatan perubahan.
+- Menjalankan reset database, drop table, migrate reset, seed destructive, atau perintah yang bisa menghapus data tanpa izin eksplisit.
+- Mengubah nama route/API yang sudah dipakai frontend tanpa menyesuaikan pemanggilnya.
+- Mengubah format response API secara sembarangan.
+- Menaruh logic session WhatsApp langsung di komponen frontend.
+- Menaruh secret atau session auth ke repository.
+- Membuat fitur blast massal tanpa validasi, jeda, atau kontrol risiko.
 
-- **Setup/install**: `corepack enable && yarn install` — AGENTS.md § Setup.
-- **Daily commands**: tabel lengkap di AGENTS.md § Daily commands.
-- **Pola kode**: AGENTS.md § Idiomatic patterns (errors, logging, JIDs, binary nodes, IQ, bracket cleanup).
-- **Commit/PR**: AGENTS.md § Commits and PRs.
-- **Tanya**: Discord `https://discord.gg/WeJM5FP9GG`, wiki `https://baileys.wiki`, security lihat SECURITY.md.
+## Verifikasi pra-klaim selesai
+
+Sebelum menyatakan pekerjaan selesai, cek poin berikut:
+
+- [ ] Semua poin pada prompt user sudah dikerjakan.
+- [ ] Tidak berhenti hanya setelah kalimat pembuka seperti `I'll start`, `I'll explore`, `Saya akan cek`, atau kalimat sejenis.
+- [ ] Setelah membuat rencana, minimal satu aksi nyata sudah dijalankan.
+- [ ] Tidak ada langkah yang dilewati tanpa catatan.
+- [ ] File yang diubah sudah sesuai scope.
+- [ ] Command yang dijalankan adalah command npm yang tersedia di project.
+- [ ] Tidak ada command yarn yang dijalankan.
+- [ ] Error yang muncul sudah dicoba diperbaiki minimal 2 kali sebelum dilaporkan gagal.
+- [ ] Tidak ada referensi ke file yang tidak ada.
+- [ ] Tidak ada secret, session auth, token, atau `.env` yang dibocorkan.
+- [ ] Jika lint/test/build tersedia, hasilnya sudah dicek.
+- [ ] Jika task berkaitan dengan database, konfigurasi database sudah dicek dari file nyata dan tidak hanya diasumsikan.
+
+## Format laporan akhir
+
+Setelah menyelesaikan task, gunakan format ringkas berikut:
+
+```md
+Selesai.
+
+Yang saya kerjakan:
+- ...
+
+File yang dicek/diubah:
+- ...
+
+Verifikasi:
+- ...
+
+Catatan:
+- ...
+```
+
+Jika ada bagian yang gagal setelah minimal 2 percobaan:
+
+```md
+Belum bisa diselesaikan sepenuhnya.
+
+Yang sudah dicoba:
+- Percobaan 1: ...
+- Percobaan 2: ...
+
+Error terakhir:
+- ...
+
+Rekomendasi langkah lanjut:
+- ...
+```

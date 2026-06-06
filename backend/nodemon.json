@@ -1,0 +1,10 @@
+{
+  "watch": ["src"],
+  "ignore": [
+    "src/sessions/**",
+    "node_modules/**",
+    "*.log"
+  ],
+  "ext": "js,json",
+  "delay": 500
+}

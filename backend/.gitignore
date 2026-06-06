@@ -1,0 +1,9 @@
+node_modules/
+sessions/
+src/sessions/
+uploads/*
+!uploads/.gitkeep
+prisma/migrations/dev.db*
+*.log
+.DS_Store
+.env
